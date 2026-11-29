@@ -1,9 +1,11 @@
 # 可复用：构建 Docker 镜像并推送到阿里云镜像仓库（ACR）
 #
-# 前提（在调用方仓库里配好 3 个 secret）：
-#   ACR_REGISTRY  例如 registry.cn-hangzhou.aliyuncs.com
+# 前提（在调用方仓库里配好 2 个 secret）：
 #   ACR_USERNAME  阿里云账号名（或 RAM 用户名）
 #   ACR_PASSWORD  ACR 的固定密码
+#
+# registry / namespace / platform 已有默认值（河源、zero-lin、amd64），
+# 调用方通常只需要传 image-name。
 #
 # 镜像名默认 <namespace>/<仓库名>:<分支>-<短sha>
 name: docker-acr
@@ -17,13 +19,15 @@ on:
         required: true
     inputs:
       registry:
-        description: ACR 地址（不含协议），如 registry.cn-hangzhou.aliyuncs.com
+        description: ACR 地址（不含协议）
         type: string
-        required: true
+        required: false
+        default: "registry.cn-heyuan.aliyuncs.com"
       namespace:
         description: ACR 上的命名空间
         type: string
-        required: true
+        required: false
+        default: "zero-lin"
       image-name:
         description: 镜像仓库名（ACR 上要先建好这个仓库）
         type: string
