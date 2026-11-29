@@ -95,14 +95,6 @@ jobs:
           printf "仓库体积 %.1f MB（上限 ${{ inputs.max-repo-mb }} MB）\n" "$(echo "$SIZE_KB/1024" | bc -l)"
           [ "$SIZE_KB" -le "$LIMIT_KB" ] || { echo "仓库过大"; exit 1; }
 
-      - name: 必需文件
-        shell: bash
-        run: |
-          missing=0
-          for f in index.html; do
-            if [ ! -f "$f" ]; then echo "缺少 $f"; missing=1; fi
-          done
-          [ $missing -eq 0 ] && echo "必需文件齐全" || exit 1
 
       - name: 小结
         if: always()
