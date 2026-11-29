@@ -66,7 +66,7 @@ concurrency:
 
 jobs:
   check:
-    uses: ./.github/workflows/check.yml
+    uses: smallwhitelin/gh-workflows/.github/workflows/check.yml@main
     with:
       node-version: ${{ inputs.node-version }}
       check-glob: ${{ inputs.check-glob }}
@@ -76,7 +76,7 @@ jobs:
 
   smoke:
     if: ${{ inputs.skip-smoke != 'true' }}
-    uses: ./.github/workflows/smoke.yml
+    uses: smallwhitelin/gh-workflows/.github/workflows/smoke.yml@main
     with:
       node-version: ${{ inputs.node-version }}
       serve-dir: ${{ inputs.serve-dir }}
@@ -90,9 +90,22 @@ jobs:
   deploy:
     needs: [check, smoke]
     if: ${{ always() && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
-    uses: ./.github/workflows/pages.yml
-    with:
-      build-dir: ${{ inputs.build-dir }}
-      build-command: ${{ inputs.build-command }}
-      node-version: ${{ inputs.node-version }}
-      run-check: false
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: ${{ inputs.build-command != '' }}
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: 构建
+        if: ${{ inputs.build-command != '' }}
+        run: ${{ inputs.build-command }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ inputs.build-dir }}
+      - id: deployment
+        uses: actions/deploy-pages@v4
