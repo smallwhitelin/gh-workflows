@@ -46,6 +46,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 把模板仓库也拉下来（共享工作流里访问不到模板自己的文件）
+      - uses: actions/checkout@v4
+        with:
+          repository: smallwhitelin/gh-workflows
+          ref: main
+          path: .gh-workflows
+
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ inputs.node-version }}
@@ -83,7 +90,7 @@ jobs:
           EXPECT: ${{ inputs.expect-selector }}
           FAIL_CONSOLE: ${{ inputs.fail-on-console-error }}
           IGNORE_CONSOLE: ${{ inputs.ignore-console }}
-        run: node .github/scripts/smoke.mjs
+        run: node .gh-workflows/scripts/smoke.mjs
 
       - name: 失败时保存截图
         if: failure()
