@@ -1,0 +1,29 @@
+# 示例：检查 → 发布 Pages → 同时构建镜像推到阿里云 ACR
+name: build-and-push
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  # 1) 先检查 + 测浏览器（不发布）
+  check:
+    uses: smallwhitelin/gh-workflows/.github/workflows/check.yml@main
+
+  smoke:
+    uses: smallwhitelin/gh-workflows/.github/workflows/smoke.yml@main
+    with:
+      expect-selector: "canvas"
+
+  # 2) 通过后构建镜像推到 ACR
+  image:
+    needs: [check, smoke]
+    uses: smallwhitelin/gh-workflows/.github/workflows/docker-acr.yml@main
+    secrets:
+      ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+      ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+    with:
+      registry: registry.cn-hangzhou.aliyuncs.com
+      namespace: smallwhitelin          # ACR 上的命名空间
+      image-name: chinese-farm          # ACR 上先建好这个仓库
+      platform: linux/amd64

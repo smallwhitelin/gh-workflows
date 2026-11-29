@@ -10,6 +10,7 @@
 | `check.yml` | 语法检查（所有 JS 跑 `node --check`）+ 单文件体积 + 仓库体积 |
 | `smoke.yml` | 起静态服务，用 Playwright 打开页面，检查报错 / 404 / 关键元素是否存在 |
 | `pages.yml` | 只发布到 GitHub Pages |
+| `docker-acr.yml` | 构建 Docker 镜像并推送到阿里云镜像仓库（ACR） |
 
 ## 怎么用
 
@@ -81,6 +82,52 @@ jobs:
 
 三个项目共用同一套检查逻辑，改一处全部生效，不用每个仓库复制一份 YAML。
 项目里那几行只有 `uses:`，不写脚本，改坏不了。
+
+## 推到阿里云镜像仓库
+
+### 1. 在阿里云建命名空间和镜像仓库
+
+容器镜像服务 ACR → 命名空间 → 创建（比如 `smallwhitelin`）→ 镜像仓库 → 创建（比如 `chinese-farm`）。
+记下仓库的**公网地址**，形如 `registry.cn-hangzhou.aliyuncs.com/smallwhitelin/chinese-farm`。
+
+### 2. 仓库里配 3 个 secret
+
+Settings → Secrets and variables → Actions → New repository secret：
+
+| 名字 | 值 |
+|---|---|
+| `ACR_REGISTRY` | `registry.cn-hangzhou.aliyuncs.com` |
+| `ACR_USERNAME` | 阿里云账号名（或 RAM 用户名） |
+| `ACR_PASSWORD` | ACR 里设的**固定密码**（不是登录密码） |
+
+### 3. workflow 里调一行
+
+```yaml
+  image:
+    needs: [check, smoke]
+    uses: smallwhitelin/gh-workflows/.github/workflows/docker-acr.yml@main
+    secrets:
+      ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+      ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+    with:
+      registry: registry.cn-hangzhou.aliyuncs.com
+      namespace: smallwhitelin
+      image-name: chinese-farm
+      platform: linux/amd64     # Aibox 是 x86，用这个；如果是 ARM 板子改 linux/arm64
+```
+
+### 4. 服务器上拉取
+
+```bash
+docker login registry.cn-hangzhou.aliyuncs.com
+docker pull registry.cn-hangzhou.aliyuncs.com/smallwhitelin/chinese-farm:latest
+docker run -d -p 8090:8090 --name chinese-farm \
+  registry.cn-hangzhou.aliyuncs.com/smallwhitelin/chinese-farm:latest
+```
+
+镜像名规则：`<registry>/<namespace>/<image-name>:<分支>-<短sha>`，同时打一个 `latest`。
+
+完整例子在 `examples/with-docker-acr.yml`。
 
 ## 踩过的坑（都是实测撞出来的）
 
