@@ -1,0 +1,97 @@
+# 一键式：检查 → 浏览器实测 → 发布到 GitHub Pages
+# 这是最常用的入口，用法见 README
+name: deploy-site
+
+on:
+  workflow_call:
+    inputs:
+      build-dir:
+        description: 要发布的目录（相对仓库根）
+        type: string
+        default: "."
+      build-command:
+        description: 发布前执行的构建命令（留空则不构建）
+        type: string
+        default: ""
+      node-version:
+        type: string
+        default: "22"
+      check-glob:
+        type: string
+        default: "**/*.js"
+      ignore-glob:
+        type: string
+        default: "vendor/**,node_modules/**,**/*.min.js"
+      max-file-mb:
+        type: string
+        default: "5"
+      max-repo-mb:
+        type: string
+        default: "50"
+      serve-dir:
+        type: string
+        default: "."
+      serve-port:
+        type: number
+        default: 8080
+      page-path:
+        type: string
+        default: "/"
+      wait-ms:
+        type: number
+        default: 12000
+      expect-selector:
+        type: string
+        default: "canvas"
+      fail-on-console-error:
+        type: boolean
+        default: true
+      ignore-console:
+        type: string
+        default: "Cross-Origin-Opener-Policy"
+      skip-smoke:
+        description: 跳过浏览器实测（只需要发布时）
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+    with:
+      node-version: ${{ inputs.node-version }}
+      check-glob: ${{ inputs.check-glob }}
+      ignore-glob: ${{ inputs.ignore-glob }}
+      max-file-mb: ${{ inputs.max-file-mb }}
+      max-repo-mb: ${{ inputs.max-repo-mb }}
+
+  smoke:
+    if: ${{ !inputs.skip-smoke }}
+    uses: ./.github/workflows/smoke.yml
+    with:
+      node-version: ${{ inputs.node-version }}
+      serve-dir: ${{ inputs.serve-dir }}
+      serve-port: ${{ inputs.serve-port }}
+      page-path: ${{ inputs.page-path }}
+      wait-ms: ${{ inputs.wait-ms }}
+      expect-selector: ${{ inputs.expect-selector }}
+      fail-on-console-error: ${{ inputs.fail-on-console-error }}
+      ignore-console: ${{ inputs.ignore-console }}
+
+  deploy:
+    needs: [check, smoke]
+    if: ${{ always() && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
+    uses: ./.github/workflows/pages.yml
+    with:
+      build-dir: ${{ inputs.build-dir }}
+      build-command: ${{ inputs.build-command }}
+      node-version: ${{ inputs.node-version }}
+      run-check: false

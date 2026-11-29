@@ -6,9 +6,10 @@
 
 | 文件 | 作用 |
 |---|---|
-| `check.yml` | 语法检查（所有 JS 跑 `node --check`）+ 单文件体积 + 仓库体积 + 必需文件 |
+| `deploy-site.yml` | **一键式**：检查 → 浏览器实测 → 发布到 Pages。一般用这个 |
+| `check.yml` | 语法检查（所有 JS 跑 `node --check`）+ 单文件体积 + 仓库体积 |
 | `smoke.yml` | 起静态服务，用 Playwright 打开页面，检查报错 / 404 / 关键元素是否存在 |
-| `pages.yml` | 发布到 GitHub Pages（可先跑 check，再构建，再发布） |
+| `pages.yml` | 只发布到 GitHub Pages |
 
 ## 怎么用
 
@@ -22,11 +23,13 @@ on:
     branches: [main]
 
 jobs:
-  deploy:
-    uses: smallwhitelin/gh-workflows/.github/workflows/pages.yml@main
+  ci:
+    uses: smallwhitelin/gh-workflows/.github/workflows/deploy-site.yml@main
     with:
       build-dir: "."
 ```
+
+一行 `uses:` 就够，检查、浏览器实测、发布全部按顺序跑完。
 
 第一次用之前，到仓库 **Settings → Pages → Source** 选 **GitHub Actions**。
 
