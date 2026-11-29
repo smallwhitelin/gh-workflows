@@ -51,10 +51,6 @@ on:
       ignore-console:
         type: string
         default: "Cross-Origin-Opener-Policy"
-      skip-smoke:
-        description: 跳过浏览器实测（true / false 字符串）
-        type: string
-        default: "false"
 
 permissions:
   contents: read
@@ -76,8 +72,6 @@ jobs:
       max-repo-mb: ${{ inputs.max-repo-mb }}
 
   smoke:
-    # 没有输入时（workflow_dispatch 直接跑）也要执行
-    if: ${{ inputs.skip-smoke == 'false' || inputs.skip-smoke == '' || inputs.skip-smoke == null }}
     uses: smallwhitelin/gh-workflows/.github/workflows/smoke.yml@main
     with:
       node-version: ${{ inputs.node-version }}
@@ -85,9 +79,10 @@ jobs:
       serve-port: ${{ inputs.serve-port }}
       page-path: ${{ inputs.page-path }}
       wait-ms: ${{ inputs.wait-ms }}
-      expect-selector: ${{ inputs.expect-selector }}
-      fail-on-console-error: ${{ inputs.fail-on-console-error }}
-      ignore-console: ${{ inputs.ignore-console }}
+      # 没传参时不能把空串传下去，否则子工作流的默认值被覆盖成空
+      expect-selector: ${{ inputs.expect-selector || 'canvas' }}
+      fail-on-console-error: ${{ inputs.fail-on-console-error || 'true' }}
+      ignore-console: ${{ inputs.ignore-console || 'Cross-Origin-Opener-Policy' }}
 
   deploy:
     needs: [check, smoke]
