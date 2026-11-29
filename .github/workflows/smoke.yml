@@ -28,9 +28,9 @@ on:
         type: string
         default: "canvas"
       fail-on-console-error:
-        description: 控制台出现 error 是否算失败
-        type: boolean
-        default: true
+        description: 控制台出现 error 是否算失败（true / false 字符串）
+        type: string
+        default: "true"
       ignore-console:
         description: 允许出现的 console error 关键词（逗号分隔子串）
         type: string

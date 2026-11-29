@@ -44,15 +44,16 @@ on:
         type: string
         default: "canvas"
       fail-on-console-error:
-        type: boolean
-        default: true
+        description: 控制台 error 是否算失败（true / false 字符串）
+        type: string
+        default: "true"
       ignore-console:
         type: string
         default: "Cross-Origin-Opener-Policy"
       skip-smoke:
-        description: 跳过浏览器实测（只需要发布时）
-        type: boolean
-        default: false
+        description: 跳过浏览器实测（true / false 字符串）
+        type: string
+        default: "false"
 
 permissions:
   contents: read
@@ -74,7 +75,7 @@ jobs:
       max-repo-mb: ${{ inputs.max-repo-mb }}
 
   smoke:
-    if: ${{ !inputs.skip-smoke }}
+    if: ${{ inputs.skip-smoke != 'true' }}
     uses: ./.github/workflows/smoke.yml
     with:
       node-version: ${{ inputs.node-version }}
