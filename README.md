@@ -25,11 +25,15 @@ on:
 jobs:
   ci:
     uses: smallwhitelin/gh-workflows/.github/workflows/deploy-site.yml@main
+    permissions:          # 必须写，跨仓库调用不会继承模板里的权限
+      contents: read
+      pages: write
+      id-token: write
     with:
       build-dir: "."
 ```
 
-一行 `uses:` 就够，检查、浏览器实测、发布全部按顺序跑完。
+检查、浏览器实测、发布按顺序跑完。**`permissions` 那三行不能省**，少了会报 `startup_failure`。
 
 第一次用之前，到仓库 **Settings → Pages → Source** 选 **GitHub Actions**。
 
@@ -77,6 +81,17 @@ jobs:
 
 三个项目共用同一套检查逻辑，改一处全部生效，不用每个仓库复制一份 YAML。
 项目里那几行只有 `uses:`，不写脚本，改坏不了。
+
+## 踩过的坑（都是实测撞出来的）
+
+| 现象 | 原因 | 解法 |
+|---|---|---|
+| `startup_failure`，没有 job、没有日志 | 跨仓库调用共享工作流时，调用方没写 `permissions` | 调用 job 里补 `permissions: {contents: read, pages: write, id-token: write}` |
+| `startup_failure` | 可复用工作流里用了 `type: boolean` 输入 | 全部改成字符串 |
+| `startup_failure` | 三层嵌套：A→B→C，且 B、C 用 `./` 相对引用 | 只嵌套一层；子工作流用 `owner/repo/.github/workflows/x.yml@main` 绝对引用 |
+| `Cannot find module .../scripts/smoke.mjs` | 共享工作流只会 checkout 调用方的仓库，拿不到模板里的脚本 | smoke.yml 里额外 `checkout` 一次模板仓库到 `.gh-workflows` |
+| 输入全变空串，默认值失效 | 调用方传了 `with: xxx: ${{ inputs.xxx }}`，而 inputs 为空 | 调用方用 `${{ inputs.xxx \|\| '默认值' }}` |
+| `LIMIT: unbound variable` | `run:` 里写 `${{ inputs.xxx }}` 被当成 shell 变量展开 | 输入一律走 `env:`，脚本里用 `$VAR` |
 
 ## 注意
 
