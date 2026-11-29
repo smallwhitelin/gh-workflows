@@ -1,0 +1,95 @@
+# 可复用：浏览器烟雾测试
+# 起一个静态服务，用 Playwright 打开页面，检查是否有报错 / 404 / 空白画面
+name: smoke
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: "22"
+      serve-dir:
+        description: 要服务的目录（相对仓库根，"." 表示根）
+        type: string
+        default: "."
+      serve-port:
+        type: number
+        default: 8080
+      page-path:
+        description: 要打开的页面路径
+        type: string
+        default: "/"
+      wait-ms:
+        description: 打开后等待多久再检查（给 WebGL / 异步加载留时间）
+        type: number
+        default: 12000
+      expect-selector:
+        description: 必须存在的选择器（留空则不检查）。例如 "canvas" 或 "#btnBuild"
+        type: string
+        default: "canvas"
+      fail-on-console-error:
+        description: 控制台出现 error 是否算失败
+        type: boolean
+        default: true
+      ignore-console:
+        description: 允许出现的 console error 关键词（逗号分隔子串）
+        type: string
+        default: "Cross-Origin-Opener-Policy"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: 安装 Playwright（只装 chromium）
+        shell: bash
+        run: |
+          npm init -y >/dev/null 2>&1 || true
+          npm i -D playwright@latest --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: 起静态服务
+        shell: bash
+        run: |
+          cd "${{ inputs.serve-dir }}"
+          if [ -f server.py ]; then
+            PORT=${{ inputs.serve-port }} nohup python3 server.py > /tmp/serve.log 2>&1 &
+          else
+            nohup python3 -m http.server ${{ inputs.serve-port }} > /tmp/serve.log 2>&1 &
+          fi
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null "http://127.0.0.1:${{ inputs.serve-port }}/"; then
+              echo "服务已就绪（第 ${i} 次探测）"; exit 0
+            fi
+            sleep 1
+          done
+          echo "服务没起来"; cat /tmp/serve.log; exit 1
+
+      - name: 浏览器检查
+        shell: bash
+        env:
+          PORT: ${{ inputs.serve-port }}
+          PAGE_PATH: ${{ inputs.page-path }}
+          WAIT_MS: ${{ inputs.wait-ms }}
+          EXPECT: ${{ inputs.expect-selector }}
+          FAIL_CONSOLE: ${{ inputs.fail-on-console-error }}
+          IGNORE_CONSOLE: ${{ inputs.ignore-console }}
+        run: node .github/scripts/smoke.mjs
+
+      - name: 失败时保存截图
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshot
+          path: /tmp/smoke-fail.png
+          if-no-files-found: ignore
+          retention-days: 7

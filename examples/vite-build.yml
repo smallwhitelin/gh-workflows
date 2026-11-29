@@ -1,0 +1,14 @@
+# 示例：需要构建的前端项目（Vite / Webpack 等）
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    uses: smallwhitelin/gh-workflows/.github/workflows/pages.yml@main
+    with:
+      build-command: "npm ci && npm run build"
+      build-dir: "dist"
+      run-check: true

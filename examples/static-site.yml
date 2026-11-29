@@ -1,0 +1,30 @@
+# 示例：纯静态站点（无构建步骤）
+# 放到你的项目里 .github/workflows/deploy.yml
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # 只检查，不发布
+  check:
+    uses: smallwhitelin/gh-workflows/.github/workflows/check.yml@main
+    with:
+      max-file-mb: "5"
+
+  # 浏览器实测（可选，慢一些）
+  smoke:
+    uses: smallwhitelin/gh-workflows/.github/workflows/smoke.yml@main
+    with:
+      expect-selector: "canvas"
+      wait-ms: 12000
+
+  # 全部通过后发布到 Pages
+  deploy:
+    needs: [check, smoke]
+    uses: smallwhitelin/gh-workflows/.github/workflows/pages.yml@main
+    with:
+      build-dir: "."
+      run-check: false   # 上面已经检查过了，这里不重复

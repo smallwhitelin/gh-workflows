@@ -1,0 +1,109 @@
+# 可复用：代码检查（语法 + 依赖 + 体积）
+# 适用于任何纯前端 / Node 项目，不需要安装依赖
+name: check
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: Node 版本
+        type: string
+        default: "22"
+      check-glob:
+        description: 要检查的 JS 文件通配符（相对仓库根）
+        type: string
+        default: "**/*.js"
+      ignore-glob:
+        description: 要排除的路径（逗号分隔的通配符）
+        type: string
+        default: "vendor/**,node_modules/**,**/*.min.js"
+      max-file-mb:
+        description: 单个文件体积上限（MB），超过算失败
+        type: string
+        default: "5"
+      max-repo-mb:
+        description: 仓库体积上限（MB，不含 .git）
+        type: string
+        default: "50"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: 语法检查
+        shell: bash
+        run: |
+          set -uo pipefail
+          IFS=',' read -ra IGN <<< "${{ inputs.ignore-glob }}"
+          EXCLUDES=()
+          for p in "${IGN[@]}"; do
+            p="$(echo "$p" | xargs)"
+            [ -n "$p" ] && EXCLUDES+=(-not -path "$p")
+          done
+          echo "扫描: ${{ inputs.check-glob }}"
+          mapfile -t FILES < <(find . -path ./.git -prune -o -type f -name "*.js" "${EXCLUDES[@]}" -print)
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "没有找到需要检查的 JS 文件"
+            exit 0
+          fi
+          FAIL=0
+          for f in "${FILES[@]}"; do
+            if node --check "$f" 2>/tmp/err; then
+              echo "  ok   $f"
+            else
+              echo "  FAIL $f"
+              sed 's/^/       /' /tmp/err
+              FAIL=1
+            fi
+          done
+          echo "共检查 ${#FILES[@]} 个文件"
+          exit $FAIL
+
+      - name: 单文件体积
+        shell: bash
+        run: |
+          set -uo pipefail
+          LIMIT=$(( ${{ inputs.max-file-mb }} * 1024 * 1024 ))
+          FAIL=0
+          echo "单文件上限 ${{ inputs.max-file-mb }} MB"
+          while IFS= read -r line; do
+            size=$(echo "$line" | awk '{print $1}')
+            file=$(echo "$line" | awk '{print $2}')
+            if [ "$size" -gt "$LIMIT" ]; then
+              printf "  过大 %8.2f MB  %s\n" "$(echo "$size/1048576" | bc -l)" "$file"
+              FAIL=1
+            fi
+          done < <(find . -path ./.git -prune -o -type f -printf '%s %p\n' | sort -rn | head -40)
+          [ $FAIL -eq 0 ] && echo "全部在限制内" || echo "有文件超出限制"
+          exit $FAIL
+
+      - name: 仓库体积
+        shell: bash
+        run: |
+          set -uo pipefail
+          SIZE_KB=$(du -sk --exclude=.git . | awk '{print $1}')
+          LIMIT_KB=$(( ${{ inputs.max-repo-mb }} * 1024 ))
+          printf "仓库体积 %.1f MB（上限 ${{ inputs.max-repo-mb }} MB）\n" "$(echo "$SIZE_KB/1024" | bc -l)"
+          [ "$SIZE_KB" -le "$LIMIT_KB" ] || { echo "仓库过大"; exit 1; }
+
+      - name: 必需文件
+        shell: bash
+        run: |
+          missing=0
+          for f in index.html; do
+            if [ ! -f "$f" ]; then echo "缺少 $f"; missing=1; fi
+          done
+          [ $missing -eq 0 ] && echo "必需文件齐全" || exit 1
+
+      - name: 小结
+        if: always()
+        run: echo "检查结束，结果见上方各步骤"

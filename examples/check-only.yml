@@ -1,0 +1,15 @@
+# 示例：只要检查，不发布（适合 PR 门禁）
+name: pr-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    uses: smallwhitelin/gh-workflows/.github/workflows/check.yml@main
+    with:
+      ignore-glob: "vendor/**,node_modules/**,dist/**,**/*.min.js"
+      max-file-mb: "3"
+      max-repo-mb: "30"

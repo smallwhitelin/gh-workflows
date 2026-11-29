@@ -1,0 +1,64 @@
+# 可复用：发布静态站点到 GitHub Pages
+# 前提：仓库 Settings → Pages → Source 选 "GitHub Actions"
+name: pages
+
+on:
+  workflow_call:
+    inputs:
+      build-dir:
+        description: 要发布的目录（相对仓库根）
+        type: string
+        default: "."
+      build-command:
+        description: 发布前的构建命令（留空则不构建）
+        type: string
+        default: ""
+      node-version:
+        type: string
+        default: "22"
+      run-check:
+        description: 发布前是否跑 check.yml 的检查
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: ${{ inputs.run-check }}
+    uses: ./.github/workflows/check.yml
+    with:
+      node-version: ${{ inputs.node-version }}
+
+  deploy:
+    needs: [check]
+    if: ${{ always() && (needs.check.result == 'success' || needs.check.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        if: ${{ inputs.build-command != '' }}
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: 构建
+        if: ${{ inputs.build-command != '' }}
+        run: ${{ inputs.build-command }}
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ inputs.build-dir }}
+      - id: deployment
+        uses: actions/deploy-pages@v4
