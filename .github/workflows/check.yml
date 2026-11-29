@@ -46,6 +46,8 @@ jobs:
           IGNORE_GLOB: ${{ inputs.ignore-glob }}
         run: |
           set -uo pipefail
+          : "${CHECK_GLOB:=**/*.js}"
+          : "${IGNORE_GLOB:=vendor/**,node_modules/**,**/*.min.js}"
           IFS=',' read -ra IGN <<< "$IGNORE_GLOB"
           EXCLUDES=()
           for p in "${IGN[@]}"; do
@@ -77,6 +79,8 @@ jobs:
           MAX_FILE_MB: ${{ inputs.max-file-mb }}
         run: |
           set -uo pipefail
+          # 没有传参时用默认值（共享工作流被跨仓库调用时不传 with 会是空串）
+          : "${MAX_FILE_MB:=5}"
           LIMIT=$(( MAX_FILE_MB * 1024 * 1024 ))
           FAIL=0
           echo "单文件上限 ${MAX_FILE_MB} MB"
@@ -97,6 +101,7 @@ jobs:
           MAX_REPO_MB: ${{ inputs.max-repo-mb }}
         run: |
           set -uo pipefail
+          : "${MAX_REPO_MB:=50}"
           SIZE_KB=$(du -sk --exclude=.git . | awk '{print $1}')
           LIMIT_KB=$(( MAX_REPO_MB * 1024 ))
           printf "仓库体积 %.1f MB（上限 %s MB）\n" "$(awk -v s="$SIZE_KB" 'BEGIN{print s/1024}')" "$MAX_REPO_MB"
