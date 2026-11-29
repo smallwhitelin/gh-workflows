@@ -17,9 +17,9 @@ on:
         type: string
         default: "22"
       run-check:
-        description: 发布前是否跑 check.yml 的检查
-        type: boolean
-        default: true
+        description: 发布前是否跑 check.yml 的检查（true / false 字符串）
+        type: string
+        default: "true"
 
 permissions:
   contents: read
@@ -32,8 +32,8 @@ concurrency:
 
 jobs:
   check:
-    if: ${{ inputs.run-check }}
-    uses: ./.github/workflows/check.yml
+    if: ${{ inputs.run-check == 'true' }}
+    uses: smallwhitelin/gh-workflows/.github/workflows/check.yml@main
     with:
       node-version: ${{ inputs.node-version }}
 

@@ -41,15 +41,18 @@ jobs:
 
       - name: 语法检查
         shell: bash
+        env:
+          CHECK_GLOB: ${{ inputs.check-glob }}
+          IGNORE_GLOB: ${{ inputs.ignore-glob }}
         run: |
           set -uo pipefail
-          IFS=',' read -ra IGN <<< "${{ inputs.ignore-glob }}"
+          IFS=',' read -ra IGN <<< "$IGNORE_GLOB"
           EXCLUDES=()
           for p in "${IGN[@]}"; do
             p="$(echo "$p" | xargs)"
             [ -n "$p" ] && EXCLUDES+=(-not -path "$p")
           done
-          echo "扫描: ${{ inputs.check-glob }}"
+          echo "扫描: $CHECK_GLOB"
           mapfile -t FILES < <(find . -path ./.git -prune -o -type f -name "*.js" "${EXCLUDES[@]}" -print)
           if [ ${#FILES[@]} -eq 0 ]; then
             echo "没有找到需要检查的 JS 文件"
@@ -70,16 +73,18 @@ jobs:
 
       - name: 单文件体积
         shell: bash
+        env:
+          MAX_FILE_MB: ${{ inputs.max-file-mb }}
         run: |
           set -uo pipefail
-          LIMIT=$(( ${{ inputs.max-file-mb }} * 1024 * 1024 ))
+          LIMIT=$(( MAX_FILE_MB * 1024 * 1024 ))
           FAIL=0
-          echo "单文件上限 ${{ inputs.max-file-mb }} MB"
+          echo "单文件上限 ${MAX_FILE_MB} MB"
           while IFS= read -r line; do
             size=$(echo "$line" | awk '{print $1}')
             file=$(echo "$line" | awk '{print $2}')
             if [ "$size" -gt "$LIMIT" ]; then
-              printf "  过大 %8.2f MB  %s\n" "$(echo "$size/1048576" | bc -l)" "$file"
+              printf "  过大 %8.2f MB  %s\n" "$(awk -v s="$size" 'BEGIN{print s/1048576}')" "$file"
               FAIL=1
             fi
           done < <(find . -path ./.git -prune -o -type f -printf '%s %p\n' | sort -rn | head -40)
@@ -88,11 +93,13 @@ jobs:
 
       - name: 仓库体积
         shell: bash
+        env:
+          MAX_REPO_MB: ${{ inputs.max-repo-mb }}
         run: |
           set -uo pipefail
           SIZE_KB=$(du -sk --exclude=.git . | awk '{print $1}')
-          LIMIT_KB=$(( ${{ inputs.max-repo-mb }} * 1024 ))
-          printf "仓库体积 %.1f MB（上限 ${{ inputs.max-repo-mb }} MB）\n" "$(echo "$SIZE_KB/1024" | bc -l)"
+          LIMIT_KB=$(( MAX_REPO_MB * 1024 ))
+          printf "仓库体积 %.1f MB（上限 %s MB）\n" "$(awk -v s="$SIZE_KB" 'BEGIN{print s/1024}')" "$MAX_REPO_MB"
           [ "$SIZE_KB" -le "$LIMIT_KB" ] || { echo "仓库过大"; exit 1; }
 
 
