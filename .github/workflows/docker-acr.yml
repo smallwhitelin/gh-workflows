@@ -92,6 +92,9 @@ jobs:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
           platforms: ${{ inputs.platform }}
+          # ACR 不认 OCI 的 attestation manifest，生成 provenance 会导致推送被拒
+          provenance: false
+          sbom: false
           push: true
           tags: |
             ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
