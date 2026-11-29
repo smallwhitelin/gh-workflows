@@ -74,12 +74,12 @@ jobs:
   smoke:
     uses: smallwhitelin/gh-workflows/.github/workflows/smoke.yml@main
     with:
-      node-version: ${{ inputs.node-version }}
-      serve-dir: ${{ inputs.serve-dir }}
-      serve-port: ${{ inputs.serve-port }}
-      page-path: ${{ inputs.page-path }}
-      wait-ms: ${{ inputs.wait-ms }}
       # 没传参时不能把空串传下去，否则子工作流的默认值被覆盖成空
+      node-version: ${{ inputs.node-version || '22' }}
+      serve-dir: ${{ inputs.serve-dir || '.' }}
+      serve-port: ${{ inputs.serve-port || 8080 }}
+      page-path: ${{ inputs.page-path || '/' }}
+      wait-ms: ${{ inputs.wait-ms || 12000 }}
       expect-selector: ${{ inputs.expect-selector || 'canvas' }}
       fail-on-console-error: ${{ inputs.fail-on-console-error || 'true' }}
       ignore-console: ${{ inputs.ignore-console || 'Cross-Origin-Opener-Policy' }}
