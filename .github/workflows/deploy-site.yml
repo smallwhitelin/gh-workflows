@@ -77,7 +77,7 @@ jobs:
 
   smoke:
     # 没有输入时（workflow_dispatch 直接跑）也要执行
-    if: ${{ inputs.skip-smoke != 'true' }}
+    if: ${{ inputs.skip-smoke == 'false' || inputs.skip-smoke == '' || inputs.skip-smoke == null }}
     uses: smallwhitelin/gh-workflows/.github/workflows/smoke.yml@main
     with:
       node-version: ${{ inputs.node-version }}
